@@ -44,6 +44,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - run: npm run payments:check
+      - name: Start it the way the README says
+        run: |
+          npm run dev &
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:5173/api/health
       - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: playwright-report, path: playwright-report, retention-days: 7 }

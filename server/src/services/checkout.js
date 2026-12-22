@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { config } from '../config.js'
 import { log } from '../log.js'
 import { transaction } from '../db.js'
-import { badRequest, conflict } from '../middleware/errors.js'
+import { badRequest, conflict, upstreamFailed } from '../middleware/errors.js'
 import { Cart, Order, Payment, Product } from '../models/index.js'
 import { gateway } from '../payments/index.js'
 import { deliveryFor } from './cart.js'
@@ -68,7 +68,7 @@ export async function startCheckout({ user, address, slot, substitutions, note }
   } catch (err) {
     log.error({ err, order: order.number }, 'could not start a payment')
     await releaseOrder(order.id, 'Payment could not be started')
-    throw Object.assign(new Error('We could not reach the payment service. You have not been charged. Try again.'), { status: 502 })
+    throw upstreamFailed('We could not reach the payment service. You have not been charged. Try again.')
   }
 }
 
