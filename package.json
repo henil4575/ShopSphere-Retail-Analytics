@@ -1,0 +1,29 @@
+{
+  "name": "shopsphere",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ShopSphere, an online grocery store: React storefront, Express API, MongoDB and Stripe.",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "seed": "npm run seed -w server",
+    "build": "npm run build -w client",
+    "lint": "eslint .",
+    "test": "npm test -w server && npm test -w client",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1"
+  }
+}
