@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Product } from '../src/models/index.js'
 import { api, product, signIn } from './helpers.js'
@@ -23,6 +24,11 @@ describe('catalogue', () => {
   it('hides products that are switched off', async () => {
     await Product.updateOne({ slug: 'eggs' }, { active: false })
     await api.get('/api/products/eggs').expect(404)
+  })
+
+  it('has both photos of everything it sells', async () => {
+    const files = (await Product.find()).flatMap((p) => [p.image, p.imageAbove])
+    expect(files.filter((f) => !existsSync(new URL(`../../client/public${f}`, import.meta.url)))).toEqual([])
   })
 
   it('links every recipe to something on the shelf', async () => {
