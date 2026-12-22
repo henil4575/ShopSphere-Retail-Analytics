@@ -10,10 +10,13 @@
  *
  *   stripe listen --forward-to localhost:4242/api/webhooks/stripe
  */
+import { readEnvFile } from '../src/env.js'
+
 const PORT = 4242
 const ORDERS = Number(process.argv[2]) || 120
 const AT_ONCE = 6
 
+readEnvFile()
 // An empty MONGODB_URI means a temporary database, and "test" lifts the request limits.
 Object.assign(process.env, { NODE_ENV: 'test', PORT: String(PORT), MONGODB_URI: '' })
 if (process.env.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY)) {

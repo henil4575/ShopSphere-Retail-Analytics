@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readEnvFile } from './env.js'
 
 const flag = z.enum(['true', 'false']).default('false').transform((v) => v === 'true')
 
@@ -90,5 +91,8 @@ export function loadConfig(env = process.env) {
     logLevel: c.NODE_ENV === 'test' ? 'silent' : c.LOG_LEVEL,
   }
 }
+
+// Tests never read .env, so they can't reach a real database or a real Stripe account.
+if (process.env.NODE_ENV !== 'test') readEnvFile()
 
 export const config = loadConfig()
