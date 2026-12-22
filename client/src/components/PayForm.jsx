@@ -1,6 +1,6 @@
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js/pure'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { money } from '../lib/format.js'
 import { Alert, Button, Field } from './ui.jsx'
@@ -71,10 +71,24 @@ function DemoForm({ order, onPaid }) {
   )
 }
 
+function StripeCheckout({ order, clientSecret, publishableKey, onPaid }) {
+  const [blocked, setBlocked] = useState(false)
+  const options = useMemo(() => ({ clientSecret, appearance: theme }), [clientSecret])
+  stripePromise ??= loadStripe(publishableKey)
+  useEffect(() => {
+    let here = true
+    stripePromise.catch(() => {
+      stripePromise = undefined
+      if (here) setBlocked(true)
+    })
+    return () => { here = false }
+  }, [])
+  if (blocked) return <Alert>The card form didn’t load. Check your connection, or pause your ad blocker for this page, then reload. Your basket is safe.</Alert>
+  return <Elements stripe={stripePromise} options={options}><StripeForm order={order} onPaid={onPaid} /></Elements>
+}
+
 export function PayForm({ checkout, onPaid }) {
   const { order, clientSecret, payments } = checkout
-  const options = useMemo(() => ({ clientSecret, appearance: theme }), [clientSecret])
   if (payments.provider !== 'stripe') return <DemoForm order={order} onPaid={onPaid} />
-  stripePromise ??= loadStripe(payments.publishableKey)
-  return <Elements stripe={stripePromise} options={options}><StripeForm order={order} onPaid={onPaid} /></Elements>
+  return <StripeCheckout order={order} clientSecret={clientSecret} publishableKey={payments.publishableKey} onPaid={onPaid} />
 }
