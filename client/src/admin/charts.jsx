@@ -67,7 +67,7 @@ export function Trend({ points, format, axis, name, label, height = 280 }) {
             <g key={t}><line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={GRID} /><text x={pad.left - 10} y={y(t) + 5} textAnchor="end" className="fill-beet-soft">{axis(t)}</text></g>
           ))}
           {points.map((p, i) => (last - i) % every === 0 && <text key={p.key} x={x(i)} y={height - 6} textAnchor={i === last ? 'end' : i === 0 ? 'start' : 'middle'} className="fill-beet-soft">{label(p.key)}</text>)}
-          <g key={`${points.length}-${width}`}>
+          <g key={points.length}>
             <motion.path initial={{ opacity: 0, d: line + floor }} animate={{ opacity: 1, d: line + floor }} transition={{ opacity: { duration: 0.5, delay: 0.4 }, d: { type: 'spring', stiffness: 160, damping: 26 } }} fill={`url(#${wash})`} />
             <motion.path initial={{ pathLength: 0, d: line }} animate={{ pathLength: 1, d: line }} transition={{ pathLength: { duration: 0.9, ease: [0.4, 0, 0.2, 1] }, d: { type: 'spring', stiffness: 160, damping: 26 } }} fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </g>
