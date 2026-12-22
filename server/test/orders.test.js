@@ -1,6 +1,7 @@
 import Stripe from 'stripe'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Order, Payment, Product } from '../src/models/index.js'
+import { gateway } from '../src/payments/index.js'
 import { releaseExpiredOrders } from '../src/services/checkout.js'
 import { ADDRESS, DECLINED_CARD, api, openSlot, placeOrder, product, signIn, startOrder, until } from './helpers.js'
 
@@ -68,6 +69,15 @@ describe('checkout', () => {
     expect(await stockOf('eggs')).toBe(before - 3)
     expect((await Order.findById(first.body.order.id)).status).toBe('cancelled')
     expect(await releaseExpiredOrders(new Date(Date.now() + 31 * 60_000))).toBe(1)
+    expect(await stockOf('eggs')).toBe(before)
+  })
+
+  it('says so, and gives the stock back, when the payment service is down', async () => {
+    const me = await signIn()
+    const before = await stockOf('eggs')
+    vi.spyOn(gateway, 'createIntent').mockRejectedValueOnce(new Error('connect ETIMEDOUT 10.0.0.1'))
+    const { status, body } = await startOrder(me, { eggs: 2 })
+    expect([status, body.error.message]).toEqual([502, 'We could not reach the payment service. You have not been charged. Try again.'])
     expect(await stockOf('eggs')).toBe(before)
   })
 

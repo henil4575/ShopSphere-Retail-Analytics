@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { log } from '../log.js'
 import { transaction } from '../db.js'
-import { badRequest, conflict, notFound } from '../middleware/errors.js'
+import { badRequest, conflict, notFound, upstreamFailed } from '../middleware/errors.js'
 import { Cart, Order, Payment } from '../models/index.js'
 import { gateway } from '../payments/index.js'
 import { releaseOrder, restock } from './checkout.js'
@@ -152,7 +152,7 @@ export async function refundOrder({ orderId, items = [], amount, reason = '', pu
   } catch (err) {
     log.error({ err, orderId }, 'refund was refused')
     await undoRefund(claim.id, key, orderId, items, putBack)
-    throw Object.assign(new Error('The payment service refused that refund. Nothing has changed.'), { status: 502 })
+    throw upstreamFailed('The payment service refused that refund. Nothing has changed.')
   }
   return Payment.findById(claim.id)
 }
