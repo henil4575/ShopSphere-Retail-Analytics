@@ -1,9 +1,8 @@
 import { config } from '../config.js'
 import { Order, Payment, Product } from '../models/index.js'
-import { shopTime } from './slots.js'
+import { addDays, dayStart, shopTime } from './slots.js'
 
 const tz = config.store.timezone
-const DAY = 86_400_000
 const SOLD = { status: { $in: ['placed', 'packed', 'on_the_way', 'delivered'] } }
 
 const percent = (now, before) => (before ? Math.round(((now - before) / before) * 1000) / 10 : null)
@@ -24,9 +23,12 @@ async function totals(from, to) {
   return { revenue, orders, items, average: orders ? Math.round(revenue / orders) : 0, refunded: refunds?.amount ?? 0 }
 }
 
+/** Whole shop days up to now, set against the same stretch before it, stopped at the same time of day. */
 export async function salesReport(days, now = new Date()) {
-  const from = new Date(now - days * DAY)
-  const before = new Date(from - days * DAY)
+  const today = shopTime(now).date
+  const from = dayStart(addDays(today, 1 - days))
+  const before = dayStart(addDays(today, 1 - days * 2))
+  const sameTimeBefore = new Date(dayStart(addDays(today, -days)).getTime() + (now - dayStart(today)))
   const match = { $match: { ...SOLD, placedAt: { $gte: from, $lte: now } } }
   const withProduct = [
     { $unwind: '$items' },
@@ -37,7 +39,7 @@ export async function salesReport(days, now = new Date()) {
 
   const [current, previous, byDay, topProducts, byAisle, byWeekday] = await Promise.all([
     totals(from, now),
-    totals(before, from),
+    totals(before, sameTimeBefore),
     Order.aggregate([match, {
       $group: {
         _id: { $dateToString: { date: '$placedAt', format: '%Y-%m-%d', timezone: tz } }, revenue: { $sum: '$total' }, orders: { $sum: 1 },
@@ -57,7 +59,7 @@ export async function salesReport(days, now = new Date()) {
   // Days with no sales still need a point on the chart.
   const found = new Map(byDay.map((d) => [d._id, d]))
   const series = Array.from({ length: days }, (_, i) => {
-    const { date } = shopTime(new Date(now - (days - 1 - i) * DAY))
+    const date = addDays(today, i + 1 - days)
     return { date, revenue: found.get(date)?.revenue ?? 0, orders: found.get(date)?.orders ?? 0 }
   })
 

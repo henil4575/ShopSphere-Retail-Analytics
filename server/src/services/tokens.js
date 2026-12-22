@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import jwt from 'jsonwebtoken'
+import { Types } from 'mongoose'
 import { config } from '../config.js'
 import { unauthorized } from '../middleware/errors.js'
 import { User } from '../models/index.js'
@@ -34,14 +35,13 @@ const read = (token, secret) => {
 export const readAccessToken = (token) => read(token, accessSecret)
 
 export async function startSession(user) {
-  const full = await User.findById(user.id).select('+sessions')
-  full.sessions = full.sessions.filter((s) => s.expiresAt > new Date()).slice(-(MAX_DEVICES - 1))
-  full.sessions.push({ tokenHash: 'pending', expiresAt: new Date(Date.now() + refreshDays * DAY) })
-  const session = full.sessions.at(-1)
-  const refresh = refreshToken(full.id, session.id)
-  session.tokenHash = hash(refresh)
-  await full.save()
-  return { access: accessToken(full), refresh }
+  const id = new Types.ObjectId()
+  const refresh = refreshToken(user.id, String(id))
+  const session = { _id: id, tokenHash: hash(refresh), expiresAt: new Date(Date.now() + refreshDays * DAY) }
+  // Two atomic updates rather than a save, so signing in on two devices at once works.
+  await User.updateOne({ _id: user.id }, { $pull: { sessions: { expiresAt: { $lte: new Date() } } } })
+  await User.updateOne({ _id: user.id }, { $push: { sessions: { $each: [session], $slice: -MAX_DEVICES } } })
+  return { access: accessToken(user), refresh }
 }
 
 /**

@@ -11,7 +11,17 @@ export function shopTime(date = new Date()) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) + Number(parts.minute) / 60, month: Number(parts.month) }
 }
 
-const addDays = (ymd, n) => {
+/** The moment a shop day begins. The second pass covers the two days a year when the clocks change. */
+export function dayStart(ymd) {
+  let t = Date.parse(`${ymd}T12:00:00Z`)
+  for (let pass = 0; pass < 2; pass++) {
+    const there = shopTime(new Date(t))
+    t -= Date.parse(there.date) - Date.parse(ymd) + Math.round(there.hour * 60) * 60_000
+  }
+  return new Date(t)
+}
+
+export const addDays = (ymd, n) => {
   const d = new Date(`${ymd}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
