@@ -89,6 +89,7 @@ export function Overview() {
           <p className="mt-4 text-lg">
             <Link className="underline decoration-2 underline-offset-4" to="/admin/orders?status=packed">{packed} packed</Link> and waiting for a van,{' '}
             <Link className="underline decoration-2 underline-offset-4" to="/admin/orders?status=on_the_way">{out} out</Link> for delivery.
+            {floor.problems > 0 && <> <Link className="font-semibold text-tomato underline decoration-2 underline-offset-4" to="/admin/orders?status=problem">{plural(floor.problems, 'customer')} had a problem.</Link></>}
           </p>
         </div>
         {placed > 0 && <Button size="lg" to="/admin/orders?status=placed">Start packing</Button>}

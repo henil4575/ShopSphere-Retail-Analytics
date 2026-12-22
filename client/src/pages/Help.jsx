@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 const ANSWERS = [
   ['delivery', 'Delivery', 'You choose a two-hour window at checkout, up to a week ahead. We need three hours’ notice for anything on the same day. It costs $4.99, or nothing once your groceries come to $35. We don’t drive on Christmas Day or New Year’s Day.'],
   ['cancel', 'Changing your mind', 'You can cancel from the order page until we start packing, and the full amount goes straight back to your card. Once it’s packed, it’s coming to you.'],
-  ['refunds', 'Refunds', 'If something arrives bruised, broken or not at all, tell us and we’ll refund that item. Refunds go to the card you paid with. We send them the same day, and banks usually take 5 to 10 days to show them.'],
+  ['refunds', 'Refunds', 'If something arrives bruised, broken or not at all, open the order in your account and tell us, and we’ll refund that item. Refunds go to the card you paid with. We send them the same day, and banks usually take 5 to 10 days to show them.'],
   ['missing', 'If something runs out', 'Stock is held for you while you pay, so this is rare. When it does happen, we either swap in something close or leave it out and refund it. You decide which at checkout.'],
   ['cards', 'Your card details', 'Payments go through Stripe. Your card number goes from your browser to them and never touches our servers.'],
 ]

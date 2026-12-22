@@ -31,6 +31,8 @@ const orderSchema = new Schema({
     at: { type: Date, default: Date.now },
     note: String,
   }, { _id: false })],
+  // What the customer said was wrong. Open until sortedAt is set.
+  problem: { note: String, items: [{ type: Schema.Types.ObjectId, ref: 'Product' }], at: Date, sortedAt: Date },
   placedAt: Date,
   expiresAt: Date, // when an unpaid order gives its stock back
 }, { timestamps: true })

@@ -5,6 +5,8 @@ import { addDays, dayStart, shopTime } from './slots.js'
 const tz = config.store.timezone
 const SOLD = { status: { $in: ['placed', 'packed', 'on_the_way', 'delivered'] } }
 
+export const OPEN_PROBLEM = { 'problem.at': { $exists: true }, 'problem.sortedAt': { $exists: false } }
+
 const percent = (now, before) => (before ? Math.round(((now - before) / before) * 1000) / 10 : null)
 
 async function totals(from, to) {
@@ -76,7 +78,8 @@ export async function salesReport(days, now = new Date()) {
 
 export async function shopFloor() {
   const { date: today, hour } = shopTime()
-  const [queue, low, vans] = await Promise.all([
+  const [problems, queue, low, vans] = await Promise.all([
+    Order.countDocuments(OPEN_PROBLEM),
     Order.aggregate([{ $match: { status: { $in: ['placed', 'packed', 'on_the_way'] } } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Product.find({ active: true, $expr: { $lte: ['$stock', '$reorderAt'] } }).sort({ stock: 1 }).limit(8).select('name slug image stock reorderAt size'),
     Order.aggregate([
@@ -86,6 +89,7 @@ export async function shopFloor() {
     ]),
   ])
   return {
+    problems,
     queue: Object.fromEntries(['placed', 'packed', 'on_the_way'].map((s) => [s, queue.find((q) => q._id === s)?.count ?? 0])),
     lowStock: low.map((p) => ({ id: p.id, name: p.name, slug: p.slug, image: p.image, stock: p.stock, reorderAt: p.reorderAt, size: p.size })),
     nextVans: vans.filter((v) => v._id.date > today || Number(v._id.window.slice(6, 8)) > hour).slice(0, 6).map((v) => ({ ...v._id, orders: v.orders, capacity: config.store.slotCapacity })),

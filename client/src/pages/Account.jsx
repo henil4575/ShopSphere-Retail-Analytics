@@ -19,9 +19,9 @@ export function SignIn() {
   return (
     <div className="grid lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-ticket lg:block">
-        <h1 className="absolute left-16 top-16 max-w-md text-8xl">Same as last week?</h1>
-        <p className="absolute left-16 top-[23rem] max-w-sm text-xl">Your past orders are one tap away from being your next one.</p>
-        <img src="/products/lemons.webp" alt="" className="absolute -bottom-4 -right-10 w-[30rem]" />
+        <h1 className="ml-16 mt-16 max-w-md text-8xl">Same as last week?</h1>
+        <p className="ml-16 mt-6 max-w-xs text-xl">Your past orders are one tap away from being your next one.</p>
+        <img src="/products/lemons.webp" alt="" className="photo absolute -bottom-3 -right-6 w-[25rem]" />
       </div>
       <div className="mx-auto w-full max-w-lg px-5 py-14 lg:min-h-[44rem] lg:py-24"><AuthForm /></div>
     </div>

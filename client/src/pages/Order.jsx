@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useTitle } from '../components/Layout.jsx'
 import { Receipt } from '../components/Receipt.jsx'
 import { Roller } from '../components/Roller.jsx'
-import { Button, LoadError } from '../components/ui.jsx'
+import { Alert, Button, Field, LoadError } from '../components/ui.jsx'
 import { api } from '../lib/api.js'
 import { useCart } from '../lib/cart.jsx'
 import { PAYMENT, STATUS, clock, dayName, dayOf, shortDate, slotName } from '../lib/format.js'
@@ -47,6 +47,34 @@ export function Track({ order }) {
   )
 }
 
+function ProblemDialog({ order, dialog }) {
+  const queries = useQueryClient()
+  const [items, setItems] = useState([])
+  const [note, setNote] = useState('')
+  const send = useMutation({
+    mutationFn: () => api.post(`/orders/${order.number}/problem`, { items, note }),
+    onSuccess: (d) => { queries.setQueryData(['order', order.number], d); dialog.current.close() },
+  })
+  return (
+    <dialog ref={dialog} className="popup max-h-[92dvh] w-[min(94vw,32rem)] rounded-3xl bg-white p-6 sm:p-8" aria-labelledby="problem">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); send.mutate() }}>
+        <h2 id="problem" className="text-4xl">What went wrong?</h2>
+        <fieldset className="mt-5"><legend className="mb-2 font-semibold">Which things?</legend>
+          {order.items.map((i) => (
+            <label key={i.product} className="flex cursor-pointer items-center gap-3 border-t border-beet-line py-2">
+              <input type="checkbox" className="size-5 accent-beet" checked={items.includes(i.product)} onChange={(e) => setItems((l) => (e.target.checked ? [...l, i.product] : l.filter((x) => x !== i.product)))} />
+              <img src={i.image} alt="" className="size-11 object-contain" />{i.name}
+            </label>
+          ))}
+        </fieldset>
+        <Field as="textarea" rows={3} maxLength={500} label="What happened?" className="mt-5" placeholder="Two of the oranges were bruised." value={note} onChange={(e) => setNote(e.target.value)} error={send.error?.details.note} />
+        {send.error && !send.error.details.note && <div className="mt-4"><Alert>{send.error.message}</Alert></div>}
+        <div className="mt-6 flex flex-wrap gap-3"><Button type="submit" busy={send.isPending}>Tell the store</Button><Button look="outline" onClick={() => dialog.current.close()}>Never mind</Button></div>
+      </form>
+    </dialog>
+  )
+}
+
 export function Order() {
   const { number } = useParams()
   const [params] = useSearchParams()
@@ -54,6 +82,7 @@ export function Order() {
   const toast = useToast()
   const reorder = useReorder()
   const sure = useRef(null)
+  const wrong = useRef(null)
   const fresh = params.get('new') === '1'
   useTitle(`Order ${number}`)
 
@@ -63,7 +92,8 @@ export function Order() {
     // Watch closely until it is settled, then stop asking.
     refetchInterval: (q) => {
       const s = q.state.data?.order.status
-      return s === 'pending' ? 1500 : ['delivered', 'cancelled'].includes(s) ? false : 8000
+      const waiting = q.state.data?.order.problem?.sorted === false
+      return s === 'pending' ? 1500 : ['delivered', 'cancelled'].includes(s) && !waiting ? false : 8000
     },
   })
   const cancel = useMutation({
@@ -96,6 +126,8 @@ export function Order() {
           {order.status === 'cancelled' && <p className="mt-6 max-w-lg text-lg">{order.payment?.refundedAmount ? 'We’ve sent the money back to your card. Banks usually take 5 to 10 days to show it.' : 'You were not charged.'}</p>}
           {order.status === 'pending' && !fresh && <p className="mt-6 max-w-lg text-lg">This one was never paid for, so we’ll put the food back shortly. Your basket is still full if you want to try again.</p>}
 
+          {order.problem && <p className="mt-8 max-w-lg rounded-2xl bg-white px-5 py-4">{order.problem.sorted ? 'The store has sorted out the problem you told us about.' : 'We’ve got your message and we’re looking into it. Any refund goes back to your card.'}</p>}
+
           <dl className="mt-12 grid max-w-2xl gap-x-10 gap-y-6 sm:grid-cols-2">
             <div><dt className="font-semibold">Going to</dt><dd>{order.address.name}<br />{order.address.line1}{order.address.line2 && `, ${order.address.line2}`}<br />{order.address.city}, {order.address.state} {order.address.zip}</dd></div>
             <div><dt className="font-semibold">Payment</dt><dd>{PAYMENT[order.payment?.status]}{order.payment?.card && <><br /><span className="capitalize">{order.payment.card.brand}</span> ending {order.payment.card.last4}</>}</dd></div>
@@ -106,6 +138,7 @@ export function Order() {
           <div className="mt-10 flex flex-wrap items-center gap-4">
             {order.status !== 'pending' && <Button onClick={() => reorder.mutate(order.number)} busy={reorder.isPending}>Buy all this again</Button>}
             {order.canCancel && <Button look="outline" onClick={() => sure.current.showModal()}>Cancel order</Button>}
+            {order.status === 'delivered' && order.problem?.sorted !== false && <Button look="outline" onClick={() => wrong.current.showModal()}>Something was wrong</Button>}
             <Button look="quiet" to="/account">All your orders</Button>
           </div>
         </div>
@@ -117,6 +150,7 @@ export function Order() {
           </div>
         </div>
       </div>
+      {order.status === 'delivered' && <ProblemDialog order={order} dialog={wrong} />}
       <dialog ref={sure} className="popup w-[min(92vw,28rem)] rounded-3xl bg-white p-7" aria-labelledby="sure">
         <h2 id="sure" className="text-4xl">Cancel this order?</h2>
         <p className="mt-3">We’ll put everything back on the shelf and refund the full amount to your card.</p>

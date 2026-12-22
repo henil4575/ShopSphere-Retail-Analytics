@@ -9,7 +9,7 @@ import { role } from '../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../middleware/errors.js'
 import { validate } from '../middleware/validate.js'
 import { ALLERGENS, Category, DIETS, ORDER_STATUSES, Order, Payment, Product, UNITS, User } from '../models/index.js'
-import { salesReport, shopFloor } from '../services/analytics.js'
+import { OPEN_PROBLEM, salesReport, shopFloor } from '../services/analytics.js'
 import { advanceOrder, cancelOrder, presentOrder } from '../services/orders.js'
 import { refundOrder } from '../services/payments.js'
 import { shopTime } from '../services/slots.js'
@@ -30,10 +30,10 @@ admin.get('/overview', validate({ query: z.object({ days: z.coerce.number().pipe
 
 // --- orders ---
 
-const orderFilter = z.object({ status: z.enum(ORDER_STATUSES).optional(), q: z.string().trim().max(60).optional(), ...paging })
+const orderFilter = z.object({ status: z.enum([...ORDER_STATUSES, 'problem']).optional(), q: z.string().trim().max(60).optional(), ...paging })
 
 const findOrders = async ({ status, q }) => {
-  const filter = status ? { status } : { placedAt: { $exists: true } }
+  const filter = status === 'problem' ? { ...OPEN_PROBLEM } : status ? { status } : { placedAt: { $exists: true } }
   if (q) {
     const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     const people = await User.find({ $or: [{ name: re }, { email: re }] }).distinct('_id')
@@ -59,6 +59,7 @@ admin.get('/orders', validate({ query: orderFilter }), async (req, res) => {
     orders: list.map((o) => ({
       id: o.id, number: o.number, status: o.status, customer: o.user && { name: o.user.name, email: o.user.email },
       items: o.items.reduce((n, i) => n + i.qty, 0), total: o.total, slot: o.slot, placedAt: o.placedAt, payment: payments.get(o.id)?.status,
+      problem: Boolean(o.problem?.at && !o.problem.sortedAt),
     })),
   })
 })
@@ -92,6 +93,12 @@ admin.post('/orders/:id/status', validate({ params: z.object({ id }), body: z.ob
   order = status === 'cancelled'
     ? await cancelOrder(order, { note: 'Cancelled by the store', by: req.user.id })
     : await advanceOrder(order.id, status)
+  res.json({ order: await presentOrder(order) })
+})
+
+admin.post('/orders/:id/problem-sorted', byId, async (req, res) => {
+  const order = await Order.findOneAndUpdate({ _id: req.valid.params.id, ...OPEN_PROBLEM }, { 'problem.sortedAt': new Date() }, { returnDocument: 'after' })
+  if (!order) throw notFound('There is no open problem on that order.')
   res.json({ order: await presentOrder(order) })
 })
 

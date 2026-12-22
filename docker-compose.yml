@@ -1,0 +1,45 @@
+# The whole shop on http://localhost:8080, with nothing else to install:
+#   docker compose up --build
+# This is for running it on your own machine. It is not a production setup.
+name: shopsphere
+
+services:
+  mongo:
+    image: mongo:8
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["mongo:/data/db"]
+    # Orders use transactions, which need a replica set. The first check starts one.
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { quit(rs.status().myState === 1 ? 0 : 1) } catch { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }); quit(1) }"]
+      interval: 3s
+      timeout: 10s
+      retries: 20
+
+  seed:
+    build: &api { context: ., dockerfile: server/Dockerfile }
+    command: ["node", "server/src/seed/run.js", "--if-empty"]
+    environment: &settings
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/shopsphere?replicaSet=rs0
+    env_file: &env [{ path: .env, required: false }]
+    depends_on: { mongo: { condition: service_healthy } }
+
+  api:
+    build: *api
+    environment:
+      <<: *settings
+      CLIENT_URL: http://localhost:8080
+      TRUST_PROXY: 1
+    env_file: *env
+    volumes: ["uploads:/data/uploads"]
+    ports: ["4000:4000"] # so `stripe listen` can reach the webhook
+    depends_on: { seed: { condition: service_completed_successfully } }
+
+  web:
+    build: { context: ., dockerfile: client/Dockerfile }
+    ports: ["8080:80"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  mongo:
+  uploads:

@@ -2,11 +2,12 @@ import { config } from '../config.js'
 import { Cart, Category, Order, Payment, Product, User } from '../models/index.js'
 import { deliveryFor } from '../services/cart.js'
 import { orderNumber } from '../services/checkout.js'
-import { shopTime } from '../services/slots.js'
+import { dayStart, shopTime } from '../services/slots.js'
 import { aisles, products } from './catalogue.js'
 
 export const DEMO_PASSWORD = 'shopsphere-demo'
 const DAY = 86_400_000
+const HOUR = DAY / 24
 
 /** Same numbers every time, so the demo dashboard looks the same on every machine. */
 function dice(seed) {
@@ -23,7 +24,7 @@ const FIRST = ['Amara', 'Ben', 'Carla', 'Dev', 'Elena', 'Farid', 'Grace', 'Hugo'
 const LAST = ['Abbott', 'Banerjee', 'Castillo', 'Dunn', 'Eriksen', 'Fofana', 'Goldberg', 'Haddad', 'Ito', 'Jensen', 'Kowalski', 'Lam', 'Moreau', 'Nakamura', 'Okafor', 'Petrov']
 const STREETS = ['Maple Street', 'Court Street', 'Vernon Avenue', 'Hill Road', 'Bergen Street', 'Water Street', 'Union Avenue', 'Prospect Place']
 
-/** Wipes the shop and fills it with the demo catalogue, people and about three months of orders. */
+/** Wipes the shop and fills it with the demo catalogue, people and about six months of orders. */
 export async function seed({ orders: withOrders = true, now = new Date() } = {}) {
   await Promise.all([Cart, Category, Order, Payment, Product, User].map((m) => m.deleteMany({})))
 
@@ -78,14 +79,16 @@ export async function seed({ orders: withOrders = true, now = new Date() } = {})
       const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0)
       const deliveryFee = deliveryFor(subtotal)
       const total = subtotal + deliveryFee
-      const slotDate = shopTime(new Date(placedAt.getTime() + DAY)).date
-      const status = ago > 1 ? 'delivered' : ago === 1 ? pick(['delivered', 'on_the_way', 'on_the_way', 'packed']) : pick(['placed', 'placed', 'packed'])
-      const steps = ['placed', 'packed', 'on_the_way', 'delivered']
+      const slot = { date: shopTime(new Date(placedAt.getTime() + DAY)).date, window: pick(config.store.slotWindows) }
+      const leaves = dayStart(slot.date).getTime() + Number(slot.window.slice(0, 2)) * HOUR
+      const at = { placed: placedAt.getTime(), packed: Math.max(placedAt.getTime() + HOUR / 3, leaves - (1 + roll()) * HOUR), on_the_way: leaves - HOUR / 6, delivered: leaves + (0.2 + 1.6 * roll()) * HOUR }
+      // Packing happens on the day, so the work waiting depends on what time it is now.
+      const status = Object.keys(at).findLast((s) => at[s] <= now)
       const history = [{ status: 'pending', at: new Date(placedAt - 90_000) },
-        ...steps.slice(0, steps.indexOf(status) + 1).map((s, i) => ({ status: s, at: new Date(Math.min(now, placedAt.getTime() + i * 5.5 * 3_600_000)) }))]
+        ...Object.entries(at).filter(([, t]) => t <= now).map(([s, t]) => ({ status: s, at: new Date(t) }))]
       const order = new Order({
         number: orderNumber(), user: user.id, status, items, subtotal, deliveryFee, total, address: user.addresses[0], placedAt, createdAt: placedAt,
-        slot: { date: slotDate, window: pick(config.store.slotWindows) }, substitutions: pick(['similar', 'similar', 'skip']), history,
+        slot, substitutions: pick(['similar', 'similar', 'skip']), history,
       })
       const payment = {
         order: order.id, user: user.id, provider: 'demo', intentId: `pi_seed_${order.id}`, amount: total, currency: config.store.currency, status: 'paid',
@@ -96,12 +99,14 @@ export async function seed({ orders: withOrders = true, now = new Date() } = {})
         line.refundedQty = 1
         payment.refundedAmount = line.price
         payment.status = 'partially_refunded'
-        payment.refunds.push({ key: `seed-${order.id}`, refundId: `re_seed_${order.id}`, amount: line.price, reason: pick(['Arrived bruised', 'Missing from the bag', 'Wrong item packed']), status: 'succeeded', items: [{ product: line.product, qty: 1 }], at: new Date(Math.min(now, placedAt.getTime() + 1.2 * DAY)) })
+        payment.refunds.push({ key: `seed-${order.id}`, refundId: `re_seed_${order.id}`, amount: line.price, reason: pick(['Arrived bruised', 'Missing from the bag', 'Wrong item packed']), status: 'succeeded', items: [{ product: line.product, qty: 1 }], at: new Date(Math.min(now, at.delivered + 3 * HOUR)) })
       }
       orders.push(order)
       payments.push(payment)
     }
   }
+  const unhappy = orders.findLast((o) => o.status === 'delivered' && o.items.every((i) => !i.refundedQty))
+  unhappy.problem = { note: 'This one was squashed under the heavy things.', items: [unhappy.items[0].product], at: new Date(now - HOUR) }
   await Order.insertMany(orders)
   await Payment.insertMany(payments)
 }
