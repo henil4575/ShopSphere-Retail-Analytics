@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+@import '@fontsource/sansita/latin-700.css';
+@import '@fontsource/sansita/latin-800.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-beet: #4b0f23;
+  --color-beet-soft: #7b5460;
+  --color-beet-line: #e6d9dd;
+  --color-beet-wash: #f8f3f5;
+  --color-sky: #bfe0f3;
+  --color-sky-deep: #9ccdea;
+  --color-ticket: #ffd83d;
+  --color-tomato: #d42f1a;
+  --color-tomato-wash: #fde8e4;
+  --color-leaf: #2a7040;
+  --color-leaf-wash: #e2f0e3;
+  --color-ink-blue: #2a4fb0;
+
+  --font-display: 'Sansita', 'Georgia', serif;
+  --font-sans: 'Hanken Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scrollbar-gutter: stable; }
+  body { @apply bg-white font-sans text-base text-beet antialiased; font-optical-sizing: auto; }
+  h1, h2, h3, .display { font-family: var(--font-display); font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role='button'], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-ink-blue); outline-offset: 2px; }
+  ::selection { background: var(--color-ticket); }
+  input, select, textarea { font: inherit; }
+  dialog { color: inherit; outline: none; }
+}
+
+@utility wrap { width: min(100% - 2.5rem, 84rem); margin-inline: auto; }
+@utility nums { font-variant-numeric: tabular-nums; }
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* The logo and every small callout is a fruit sticker. */
+@utility sticker {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-family: var(--font-display); font-weight: 800; line-height: 1;
+  padding: 0.5em 1em 0.62em; transform: rotate(-4deg); white-space: nowrap;
+}
+
+/* Every photo carries a shadow to the edge of its frame. Fade it so neighbours meet without a seam. */
+@utility photo {
+  object-fit: contain;
+  mask: linear-gradient(90deg, #0000, #000 8% 92%, #0000), linear-gradient(0deg, #0000, #000 7%);
+  mask-composite: intersect;
+}
+
+/* Torn till roll. */
+@utility torn {
+  --tooth: 12px;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--tooth) calc(var(--tooth) / 2) repeat-x,
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tooth) / 2) no-repeat;
+}
+
+/* Side panel and pop-ups use the browser's own <dialog>, so focus and Escape just work. */
+.drawer {
+  margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(100vw, 30rem); max-width: none;
+  translate: 100% 0; transition: translate 0.38s cubic-bezier(0.2, 0.9, 0.25, 1), overlay 0.38s allow-discrete, display 0.38s allow-discrete;
+}
+.drawer[open] { translate: 0 0; }
+@starting-style { .drawer[open] { translate: 100% 0; } }
+.popup { margin: auto; opacity: 0; translate: 0 12px; transition: opacity 0.2s, translate 0.25s, overlay 0.25s allow-discrete, display 0.25s allow-discrete; }
+.popup[open] { opacity: 1; translate: 0 0; }
+@starting-style { .popup[open] { opacity: 0; translate: 0 12px; } }
+.drawer::backdrop, .popup::backdrop { background: rgb(75 15 35 / 0); transition: background 0.3s, overlay 0.3s allow-discrete, display 0.3s allow-discrete; }
+.drawer[open]::backdrop, .popup[open]::backdrop { background: rgb(75 15 35 / 0.45); }
+@starting-style { .drawer[open]::backdrop, .popup[open]::backdrop { background: rgb(75 15 35 / 0); } }
+
+/* A product photo travels from the shelf to its own page. */
+::view-transition-group(product-photo) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.3, 0.85, 0.25, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+
+@keyframes print { from { translate: 0 -101%; } to { translate: 0 0; } }
+.printing { animation: print 1.5s steps(26, end) both 0.25s; }
+
+@keyframes waiting { 50% { opacity: 0.45; } }
+.waiting { animation: waiting 1.3s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+  }
+}

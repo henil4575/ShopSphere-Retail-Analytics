@@ -50,6 +50,11 @@ describe('refresh tokens', () => {
     await api.post('/api/auth/refresh').set('cookie', cookieOf(first)).expect(401)
   })
 
+  it('lets one person sign in on several devices at the same moment', async () => {
+    const devices = await Promise.all(Array.from({ length: 6 }, () => signIn()))
+    for (const { cookie } of devices) await api.post('/api/auth/refresh').set('cookie', cookie).expect(200)
+  })
+
   it('stops working after signing out', async () => {
     const { cookie } = await signIn()
     await api.post('/api/auth/logout').set('cookie', cookie).expect(204)

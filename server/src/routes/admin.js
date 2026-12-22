@@ -45,8 +45,10 @@ const findOrders = async ({ status, q }) => {
 admin.get('/orders', validate({ query: orderFilter }), async (req, res) => {
   const { page, limit } = req.valid.query
   const filter = await findOrders(req.valid.query)
+  // Work still to do is listed by which van leaves first. Everything else is newest first.
+  const open = ['placed', 'packed', 'on_the_way'].includes(req.valid.query.status)
   const [list, total] = await Promise.all([
-    Order.find(filter).sort({ placedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('user', 'name email'),
+    Order.find(filter).sort(open ? { 'slot.date': 1, 'slot.window': 1, placedAt: 1 } : { placedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('user', 'name email'),
     Order.countDocuments(filter),
   ])
   const payments = new Map((await Payment.find({ order: { $in: list.map((o) => o.id) } })).map((p) => [String(p.order), p]))
@@ -158,7 +160,10 @@ admin.patch('/products/:id', validate({
   // Defaults belong to creating a product; an edit only touches what it was sent.
   body: z.object(Object.fromEntries(Object.entries(productBody.shape).map(([key, field]) => [key, (field.unwrap && field.def.type === 'default' ? field.unwrap() : field).optional()]))),
 }), async (req, res) => {
-  const product = await Product.findByIdAndUpdate(req.valid.params.id, { $set: req.valid.body }, { returnDocument: 'after', runValidators: true }).populate('category', 'name slug tint')
+  const changes = { ...req.valid.body }
+  // A new photo replaces both views, so the old one from above has to go.
+  if (changes.image !== undefined && !(await Product.exists({ _id: req.valid.params.id, image: changes.image }))) changes.imageAbove = ''
+  const product = await Product.findByIdAndUpdate(req.valid.params.id, { $set: changes }, { returnDocument: 'after', runValidators: true }).populate('category', 'name slug tint')
   if (!product) throw notFound('That product does not exist.')
   res.json({ product })
 })
