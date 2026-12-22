@@ -120,6 +120,13 @@ export function AdminOrder() {
   const refund = useRef(null)
   const sure = useRef(null)
   const advance = useAdvance()
+  const queries = useQueryClient()
+  const toast = useToast()
+  const sorted = useMutation({
+    mutationFn: () => api.post(`/admin/orders/${id}/problem-sorted`),
+    onSuccess: () => { toast('Marked as sorted'); return queries.invalidateQueries({ queryKey: ['admin'] }) },
+    onError: (err) => toast(err.message, 'bad'),
+  })
   const { data, error, refetch } = useQuery({ queryKey: ['admin', 'order', id], queryFn: () => api.get(`/admin/orders/${id}`), refetchInterval: 15_000 })
   useTitle(data ? `Order ${data.order.number}` : 'Order')
   if (error && !data) return <LoadError error={error} retry={refetch} />
@@ -139,6 +146,17 @@ export function AdminOrder() {
         {paid && <Button look="outline" onClick={() => refund.current.showModal()}>Refund</Button>}
         {order.canCancel && <Button look="quiet" className="ml-2" onClick={() => sure.current.showModal()}>Cancel order</Button>}
       </div>
+      {order.problem && !order.problem.sorted && (
+        <section className="mt-8 max-w-3xl rounded-3xl bg-tomato-wash p-6 print:hidden" aria-labelledby="problem">
+          <h2 id="problem" className="text-3xl">{order.customer?.name ?? 'The customer'} says</h2>
+          <p className="mt-3 text-lg">“{order.problem.note}”</p>
+          {order.problem.items.length > 0 && <p className="mt-2">About: <b>{order.items.filter((i) => order.problem.items.includes(i.product)).map((i) => i.name).join(', ')}</b></p>}
+          <div className="mt-5 flex flex-wrap gap-3">
+            {paid && <Button onClick={() => refund.current.showModal()}>Refund</Button>}
+            <Button look="outline" busy={sorted.isPending} onClick={() => sorted.mutate()}>Mark as sorted</Button>
+          </div>
+        </section>
+      )}
       {!['pending', 'cancelled'].includes(order.status) && <div className="mt-12 max-w-3xl print:hidden"><Track order={order} /></div>}
 
       <div className="mt-12 grid gap-x-16 gap-y-12 lg:grid-cols-[1.4fr_1fr] lg:items-start print:mt-6">

@@ -24,6 +24,18 @@ test('an order is packed and sent out while the customer watches', async ({ brow
   await staff.getByRole('button', { name: /^Refund \$/ }).click()
   await expect(staff.getByText('One was bruised')).toBeVisible()
   await expect(customer.getByText('Refunded').first()).toBeVisible({ timeout: 12_000 })
+
+  await staff.getByRole('button', { name: 'Mark delivered' }).click()
+  await customer.getByRole('button', { name: 'Something was wrong' }).click({ timeout: 12_000 })
+  await customer.getByLabel('Blueberries').check()
+  await customer.getByLabel('What happened?').fill('The box had come open')
+  await customer.getByRole('button', { name: 'Tell the store' }).click()
+  await expect(customer.getByText('we’re looking into it')).toBeVisible()
+  await staff.goto(`/admin/orders?status=problem&q=${number}`)
+  await staff.getByRole('link', { name: number }).click()
+  await expect(staff.getByText('The box had come open')).toBeVisible()
+  await staff.getByRole('button', { name: 'Mark as sorted' }).click()
+  await expect(staff.getByText('The box had come open')).toBeHidden()
   expect(errors).toEqual([])
 })
 

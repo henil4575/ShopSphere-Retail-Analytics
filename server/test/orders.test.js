@@ -174,6 +174,19 @@ describe('running the store', () => {
     for (const status of ['packed', 'on_the_way', 'delivered']) await admin.post(`/admin/orders/${order.id}/status`).send({ status }).expect(200)
   })
 
+  it('takes a problem report after delivery, and shows it to the store until it is sorted', async () => {
+    const [me, admin] = [await signIn(), await signIn('admin')]
+    const order = await placeOrder(me, { eggs: 1 })
+    await me.post(`/orders/${order.number}/problem`).send({ note: 'Broken' }).expect(409)
+    for (const status of ['packed', 'on_the_way', 'delivered']) await admin.post(`/admin/orders/${order.id}/status`).send({ status }).expect(200)
+    await me.post(`/orders/${order.number}/problem`).send({ note: ' ' }).expect(400)
+    await me.post(`/orders/${order.number}/problem`).send({ note: 'Two were broken', items: [order.items[0].product] }).expect(201)
+    expect((await admin.get('/admin/orders?status=problem').expect(200)).body.orders.map((o) => o.number)).toEqual([order.number])
+    await admin.post(`/admin/orders/${order.id}/problem-sorted`).expect(200)
+    expect((await admin.get('/admin/overview').expect(200)).body.floor.problems).toBe(0)
+    expect((await me.get(`/orders/${order.number}`)).body.order.problem).toMatchObject({ note: 'Two were broken', sorted: true })
+  })
+
   it('reports sales net of nothing it should not count', async () => {
     const me = await signIn()
     await placeOrder(me, { eggs: 1 })

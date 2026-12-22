@@ -1,4 +1,5 @@
 node_modules/
+.mongodb/
 dist/
 blob-report/
 .env

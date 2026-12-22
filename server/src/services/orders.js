@@ -33,6 +33,7 @@ export async function presentOrder(order) {
     createdAt: order.createdAt,
     expiresAt: order.expiresAt,
     canCancel: order.status === 'placed',
+    problem: order.problem?.at ? { note: order.problem.note, items: order.problem.items.map(String), at: order.problem.at, sorted: Boolean(order.problem.sortedAt) } : null,
     payment: payment && {
       provider: payment.provider,
       status: payment.status,

@@ -71,8 +71,8 @@ function ProductPage({ slug }) {
   return (
     <>
       <div className="grid lg:grid-cols-2">
-        <div className="relative lg:sticky lg:top-[7.2rem] lg:h-[calc(100svh-7.2rem)] lg:max-h-[54rem]" style={{ background: product.category?.tint }}>
-          <div className="relative mx-auto aspect-square h-full max-w-full">
+        <div className="relative lg:sticky lg:top-[7.2rem] lg:h-[calc(100svh-7.2rem)] lg:max-h-[54rem] lg:[container-type:size]" style={{ background: product.category?.tint }}>
+          <div className="relative aspect-square lg:absolute lg:inset-0 lg:m-auto lg:w-[min(100cqw,100cqh)]">
             <img ref={photo} src={product.image} alt={product.name} width="800" height="800" style={{ viewTransitionName: 'product-photo' }} className={`photo absolute inset-0 size-full transition-opacity ${above ? 'opacity-0' : ''}`} />
             <AnimatePresence>
               {above && <motion.img key="above" src={product.imageAbove} alt={`${product.name} from above`} className="photo absolute inset-0 size-full" initial={{ opacity: 0, rotateX: -35, y: 30 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 240, damping: 26 }} style={{ transformPerspective: 900 }} />}

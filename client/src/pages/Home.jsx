@@ -1,14 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { RecipeBuyer } from '../components/RecipeBuyer.jsx'
 import { EmptyShelf, Shelf, Stepper, Ticket } from '../components/Shelf.jsx'
-import { Tumble } from '../components/Tumble.jsx'
 import { Button } from '../components/ui.jsx'
 import { useAisles, useTitle } from '../components/Layout.jsx'
 import { nextOpenSlot, useOptions, useProducts, useRecipes } from '../lib/data.js'
 import { MONTHS, dayAndMonth, dayName, slotName, windowName } from '../lib/format.js'
 import { shopMonth } from '../lib/season.js'
+
+// The physics arrives after the words, so the page can be read and used straight away.
+const Tumble = lazy(() => import('../components/Tumble.jsx').then((m) => ({ default: m.Tumble })))
 
 /** The label that follows a piece of fruit around once you have tapped it. */
 function FruitLabel({ product, fruit }) {
@@ -41,7 +43,7 @@ function Hero({ products }) {
 
   return (
     <section className="relative isolate h-[min(calc(100svh-7.5rem),50rem)] min-h-[38rem] touch-pan-y select-none overflow-hidden bg-sky">
-      <Tumble onPick={onPick} />
+      <Suspense><Tumble onPick={onPick} /></Suspense>
       <div className="wrap pointer-events-none relative z-10 pt-[clamp(2rem,7vh,5rem)] [&_a]:pointer-events-auto">
         <h1 className="text-[clamp(3.4rem,10.2vw,9.4rem)] leading-[0.84]">
           {['The corner', 'store, without', 'the corners.'].map((line) => <span key={line} className="block"><span data-solid="type" className="inline-block whitespace-nowrap">{line}</span></span>)}
@@ -64,7 +66,7 @@ function AisleBalls() {
   return (
     <section aria-labelledby="aisles" className="wrap pt-16">
       <h2 id="aisles" className="text-5xl sm:text-6xl">Pick an aisle</h2>
-      <ul className="no-bar -mx-5 mt-8 flex snap-x gap-5 overflow-x-auto px-5 pb-4 pt-6 lg:mx-0 lg:justify-between lg:gap-4 lg:overflow-visible lg:px-0">
+      <ul className="no-bar -mx-5 mt-8 flex snap-x scroll-px-5 gap-5 overflow-x-auto px-5 pb-4 pt-6 lg:mx-0 lg:justify-between lg:gap-4 lg:overflow-visible lg:px-0">
         {aisles.map((a) => (
           <li key={a.slug} className="w-36 shrink-0 snap-start sm:w-40 lg:w-auto lg:flex-1">
             <Link to={`/shop/${a.slug}`} className="group block text-center">

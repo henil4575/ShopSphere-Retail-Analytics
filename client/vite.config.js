@@ -8,5 +8,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5173, proxy: { '/api': api, '/uploads': api } },
   preview: { port: 4173, proxy: { '/api': api, '/uploads': api } },
+  build: { chunkSizeWarningLimit: 600 },
   test: { environment: 'jsdom', include: ['src/**/*.test.{js,jsx}'] },
 })

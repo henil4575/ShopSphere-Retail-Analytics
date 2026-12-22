@@ -12,6 +12,11 @@ if (config.production && !process.env.SEED_PASSWORD) {
   process.exit(1)
 }
 await connect()
+if (process.argv.includes('--if-empty') && (await Product.exists({}))) {
+  console.log('This database already has a shop in it. Left alone.')
+  await disconnect()
+  process.exit(0)
+}
 if ((await Order.exists({})) && !process.argv.includes('--force')) {
   console.error('This database already has orders in it. Seeding wipes everything. Run again with --force if you are sure.')
   await disconnect()

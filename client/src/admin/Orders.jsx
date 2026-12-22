@@ -10,7 +10,7 @@ import { PAYMENT, clock, dayName, dayOf, money, plural, shortDate, slotName } fr
 import { useToast } from '../lib/toast.jsx'
 import { Choices, NEXT, Pager, Search, StatusTag, useAdminList, useFilters } from './bits.jsx'
 
-const FILTERS = [['', 'All'], ['placed', 'To pack'], ['packed', 'Packed'], ['on_the_way', 'On the way'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['pending', 'Not paid']]
+const FILTERS = [['', 'All'], ['placed', 'To pack'], ['packed', 'Packed'], ['on_the_way', 'On the way'], ['delivered', 'Delivered'], ['problem', 'Problems'], ['cancelled', 'Cancelled'], ['pending', 'Not paid']]
 
 export function useAdvance() {
   const queries = useQueryClient()
@@ -31,7 +31,7 @@ function Row({ order }) {
       <Link to={`/admin/orders/${order.id}`} className="nums font-bold underline decoration-2 underline-offset-4">{order.number}</Link>
       <span className="min-w-0 max-lg:order-3"><b className="block truncate font-semibold">{order.customer?.name ?? 'Deleted account'}</b><span className="text-sm text-beet-soft">{plural(order.items, 'item')}{order.placedAt && `, ordered ${dayName(dayOf(order.placedAt), { short: true }).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} ${clock(order.placedAt)}`}</span></span>
       <span className="max-lg:order-5"><span className="text-sm text-beet-soft lg:hidden">Deliver </span>{['delivered', 'cancelled'].includes(order.status) ? shortDate(`${order.slot.date}T12:00:00`) : slotName(order.slot)}</span>
-      <span className="max-lg:row-start-1 max-lg:col-start-2 max-lg:justify-self-end"><StatusTag status={order.status} /></span>
+      <span className="max-lg:row-start-1 max-lg:col-start-2 max-lg:justify-self-end">{order.problem ? <span className="inline-block rounded-full bg-tomato px-3 py-1 text-sm font-semibold text-white">Problem</span> : <StatusTag status={order.status} />}</span>
       <span className="nums font-semibold max-lg:order-4 max-lg:justify-self-end lg:text-right">{money(order.total)}{order.payment?.includes('refunded') && <span className="block text-sm font-normal text-tomato">{PAYMENT[order.payment]}</span>}</span>
       <span className="max-lg:order-6 lg:justify-self-end">{next && <Button size="sm" busy={advance.isPending} onClick={() => advance.mutate({ id: order.id, ...next })}>{next.label}</Button>}</span>
     </motion.li>
